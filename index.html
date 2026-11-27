@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Chat</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:#0b0d12;color:#e8eaed;-webkit-font-smoothing:antialiased;
+  }
+  .screen{display:none;height:100dvh;width:100%}
+  .screen.active{display:flex}
+
+  #login-screen{
+    align-items:center;justify-content:center;padding:20px;
+    background:radial-gradient(1200px 600px at 50% -10%,#1b2a4a 0%,#0b0d12 60%);
+    overflow-y:auto;
+  }
+  .card{
+    width:100%;max-width:410px;background:#14171f;border:1px solid #232838;
+    border-radius:20px;padding:28px;box-shadow:0 20px 60px rgba(0,0,0,.55);
+    margin:auto;
+  }
+  .logo{
+    width:56px;height:56px;border-radius:16px;display:grid;place-items:center;
+    background:linear-gradient(135deg,#4f8cff,#7c5cff);font-size:28px;margin-bottom:16px;
+  }
+  h1{font-size:24px;letter-spacing:-.02em}
+  .subtitle{color:#8b93a7;font-size:14px;margin-top:6px;margin-bottom:8px}
+  label{
+    display:block;font-size:11px;font-weight:700;text-transform:uppercase;
+    letter-spacing:.07em;color:#8b93a7;margin:16px 0 6px;
+  }
+  input,textarea{
+    width:100%;background:#0f1219;border:1px solid #232838;color:#e8eaed;
+    border-radius:12px;padding:12px 14px;font-size:15px;font-family:inherit;
+    outline:none;transition:border-color .15s,box-shadow .15s;
+  }
+  input:focus,textarea:focus{border-color:#4f8cff;box-shadow:0 0 0 3px rgba(79,140,255,.15)}
+  input[type="checkbox"]{width:auto;padding:0;accent-color:#4f8cff;cursor:pointer}
+  .hint{font-size:11px;color:#6b7286;margin-top:6px;line-height:1.4}
+  .error{color:#ff6b6b;font-size:13px;min-height:18px;margin-top:12px}
+  button{cursor:pointer;font-family:inherit}
+  #join-btn{
+    width:100%;margin-top:8px;padding:13px;border:none;border-radius:12px;
+    background:linear-gradient(135deg,#4f8cff,#7c5cff);color:#fff;font-size:15px;
+    font-weight:600;transition:filter .15s,transform .1s;
+  }
+  #join-btn:hover:not(:disabled){filter:brightness(1.12)}
+  #join-btn:active:not(:disabled){transform:scale(.985)}
+  #join-btn:disabled{opacity:.6;cursor:not-allowed}
+  .checkbox-row{
+    display:flex;align-items:center;gap:8px;margin-top:14px;
+    font-size:12px;color:#8b93a7;font-weight:400;text-transform:none;letter-spacing:0;
+  }
+
+  #chat-screen{flex-direction:column;background:#0b0d12}
+  .chat-header{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:10px 16px;background:#14171f;border-bottom:1px solid #232838;flex-shrink:0;
+  }
+  .room-info{display:flex;align-items:center;gap:12px;min-width:0}
+  .room-avatar{
+    width:42px;height:42px;border-radius:50%;display:grid;place-items:center;
+    background:linear-gradient(135deg,#4f8cff,#7c5cff);font-weight:700;font-size:18px;flex-shrink:0;
+  }
+  .room-name{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .room-status{font-size:12px;color:#8b93a7;margin-top:1px}
+  .room-status.online{color:#3ddc84}
+  .room-status.warn{color:#ffb020}
+  .icon-btn{
+    background:#1c2230;border:1px solid #232838;color:#8b93a7;width:40px;height:40px;
+    border-radius:12px;display:grid;place-items:center;transition:.15s;flex-shrink:0;
+  }
+  .icon-btn:hover{color:#e8eaed;background:#242b3a}
+
+  .messages{
+    flex:1;overflow-y:auto;overscroll-behavior:contain;padding:16px;
+    display:flex;flex-direction:column;gap:4px;scroll-behavior:smooth;
+  }
+  .messages::-webkit-scrollbar{width:8px}
+  .messages::-webkit-scrollbar-thumb{background:#232838;border-radius:4px}
+
+  .msg{display:flex;flex-direction:column;max-width:80%;align-self:flex-start;animation:pop .16s ease}
+  @keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .msg.own{align-self:flex-end;align-items:flex-end}
+  .msg-author{font-size:12px;font-weight:600;color:#8b93a7;margin:6px 0 3px 12px}
+  .bubble{
+    background:#1c2230;padding:9px 13px;border-radius:16px;border-top-left-radius:5px;
+    font-size:15px;line-height:1.42;overflow-wrap:anywhere;white-space:pre-wrap;
+    display:flex;align-items:flex-end;gap:8px;
+  }
+  .msg.own .bubble{
+    background:linear-gradient(135deg,#3b6fd4,#5a5cff);border-top-left-radius:16px;
+    border-top-right-radius:5px;color:#fff;
+  }
+  .time{font-size:10px;opacity:.55;flex-shrink:0;transform:translateY(2px)}
+  .system{
+    align-self:center;background:#171a21;color:#8b93a7;font-size:12px;
+    padding:5px 12px;border-radius:20px;margin:8px 0;text-align:center;
+  }
+  .typing{
+    height:22px;padding:0 20px;font-size:12px;color:#8b93a7;font-style:italic;
+    opacity:0;transition:opacity .2s;flex-shrink:0;
+  }
+  .typing.visible{opacity:1}
+  .composer{
+    display:flex;gap:10px;padding:12px 16px 14px;background:#14171f;
+    border-top:1px solid #232838;align-items:flex-end;flex-shrink:0;
+  }
+  .composer textarea{
+    resize:none;max-height:120px;line-height:1.4;padding:11px 16px;border-radius:22px;
+    overflow-y:auto;
+  }
+  .send-btn{
+    width:44px;height:44px;border-radius:50%;border:none;flex-shrink:0;
+    background:linear-gradient(135deg,#4f8cff,#7c5cff);color:#fff;
+    display:grid;place-items:center;transition:.15s;
+  }
+  .send-btn:hover{filter:brightness(1.12)}
+  .send-btn:active{transform:scale(.94)}
+  .send-btn:disabled{opacity:.4;cursor:not-allowed}
+</style>
+</head>
+<body>
+
+<!-- ===== LOGIN ===== -->
+<div class="screen active" id="login-screen">
+  <div class="card">
+    <div class="logo"></div>
+    <h1>Chat</h1>
+    <p class="subtitle">Podcast</p>
+
+    <label for="username">Tu nombre</label>
+    <input id="username" type="text" maxlength="20" placeholder="Ej: Alex" autocomplete="off">
+
+    <label for="room">Sala</label>
+    <input id="room" type="text" maxlength="30" placeholder="general" value="general" autocomplete="off">
+
+    <label for="worker-url">URL de tu Worker en Cloudflare</label>
+    <input id="worker-url" type="url" placeholder="https://mi-chat.usuario.workers.dev" autocomplete="off">
+    <div class="hint">Es la URL que te da Cloudflare al desplegar el Worker.</div>
+
+    <label for="password">Contraseña del chat</label>
+    <input id="password" type="password" maxlength="128" placeholder="••••••••" autocomplete="current-password">
+    <div class="hint">La contraseña que compartes con tus amigos. No está en esta página: la valida el servidor.</div>
+
+    <label class="checkbox-row" for="remember">
+      <input id="remember" type="checkbox" checked>
+      Recordar contraseña en este dispositivo
+    </label>
+
+    <div class="error" id="login-error"></div>
+    <button id="join-btn">Entrar al chat</button>
+  </div>
+</div>
+
+<!-- ===== CHAT ===== -->
+<div class="screen" id="chat-screen">
+  <header class="chat-header">
+    <div class="room-info">
+      <div class="room-avatar">#</div>
+      <div style="min-width:0">
+        <div class="room-name" id="room-name">general</div>
+        <div class="room-status" id="room-status">Conectando…</div>
+      </div>
+    </div>
+    <button class="icon-btn" id="leave-btn" title="Salir">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+    </button>
+  </header>
+
+  <main class="messages" id="messages"></main>
+  <div class="typing" id="typing-indicator"></div>
+
+  <footer class="composer">
+    <textarea id="message-input" rows="1" placeholder="Escribe un mensaje…" maxlength="2000"></textarea>
+    <button class="send-btn" id="send-btn" aria-label="Enviar">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>
+    </button>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+
+  const KEY_URL   = 'cfchat_worker_url';
+  const KEY_NAME  = 'cfchat_username';
+  const KEY_ROOM  = 'cfchat_room';
+  const KEY_PASS  = 'cfchat_password';
+
+  const state = {
+    ws: null, username: '', room: 'general', workerUrl: '', password: '',
+    connected: false, manualClose: false,
+    reconnectTimer: null, reconnectDelay: 1000,
+    lastTypingSent: 0, lastAuthor: null, userCount: 0
+  };
+
+  const loginScreen = $('login-screen');
+  const chatScreen  = $('chat-screen');
+  const messagesEl  = $('messages');
+  const inputEl     = $('message-input');
+  const typingEl    = $('typing-indicator');
+  const statusEl    = $('room-status');
+  const roomNameEl  = $('room-name');
+  const errorEl     = $('login-error');
+  const joinBtn     = $('join-btn');
+  const sendBtn     = $('send-btn');
+
+  // Restaurar datos
+  $('username').value   = localStorage.getItem(KEY_NAME) || '';
+  $('room').value       = localStorage.getItem(KEY_ROOM) || 'general';
+  $('worker-url').value = localStorage.getItem(KEY_URL)  || '';
+  const savedPass = localStorage.getItem(KEY_PASS);
+  if (savedPass) { $('password').value = savedPass; }
+  $('remember').checked = !savedPass ? true : savedPass !== '';
+
+  // Eventos
+  joinBtn.addEventListener('click', join);
+  ['username','room','worker-url','password'].forEach(id => {
+    $(id).addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
+  });
+  $('leave-btn').addEventListener('click', leave);
+  sendBtn.addEventListener('click', sendMessage);
+  inputEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  });
+  inputEl.addEventListener('input', () => { autoGrow(); sendTyping(); });
+
+  async function join() {
+    const name = $('username').value.trim();
+    const room = $('room').value.trim() || 'general';
+    const url  = $('worker-url').value.trim().replace(/\/+$/, '');
+    const pass = $('password').value;
+
+    errorEl.textContent = '';
+    if (!name)                        return showError('Escribe un nombre de usuario.');
+    if (name.length > 20)             return showError('Máximo 20 caracteres en el nombre.');
+    if (!/^https?:\/\/.+/i.test(url)) return showError('La URL del Worker debe empezar por https://');
+    if (!pass)                        return showError('Escribe la contraseña del chat.');
+
+    // Validar contraseña contra el servidor antes de entrar
+    joinBtn.disabled = true;
+    const originalText = joinBtn.textContent;
+    joinBtn.textContent = 'Verificando…';
+    try {
+      const res = await fetch(url + '/auth?password=' + encodeURIComponent(pass), {
+        method: 'GET',
+        cache: 'no-store',
+      });
+      if (res.status === 401) { showError('Contraseña incorrecta.'); return; }
+      if (res.status === 500) { showError('El servidor no tiene contraseña configurada (CHAT_PASSWORD).'); return; }
+      if (!res.ok)            { showError('Error del servidor (HTTP ' + res.status + ').'); return; }
+      const data = await res.json().catch(() => ({}));
+      if (!data.ok)           { showError('Error del servidor.'); return; }
+    } catch (e) {
+      showError('No se pudo contactar con el servidor. Revisa la URL.');
+      return;
+    } finally {
+      joinBtn.disabled = false;
+      joinBtn.textContent = originalText;
+    }
+
+    // Guardar datos
+    state.username  = name;
+    state.room      = room;
+    state.workerUrl = url;
+    state.password  = pass;
+    state.lastAuthor = null;
+
+    localStorage.setItem(KEY_NAME, name);
+    localStorage.setItem(KEY_ROOM, room);
+    localStorage.setItem(KEY_URL,  url);
+    if ($('remember').checked) localStorage.setItem(KEY_PASS, pass);
+    else                       localStorage.removeItem(KEY_PASS);
+
+    roomNameEl.textContent = '# ' + room;
+    messagesEl.innerHTML = '';
+    typingEl.classList.remove('visible');
+
+    loginScreen.classList.remove('active');
+    chatScreen.classList.add('active');
+
+    state.manualClose = false;
+    state.reconnectDelay = 1000;
+    connect();
+    setTimeout(() => inputEl.focus(), 120);
+  }
+
+  function showError(msg) { errorEl.textContent = msg; }
+
+  function connect() {
+    const wsUrl = state.workerUrl.replace(/^http/i, 'ws').replace(/\/+$/, '')
+                + '/ws?room='    + encodeURIComponent(state.room)
+                + '&password='   + encodeURIComponent(state.password);
+
+    setStatus('Conectando…', 'warn');
+
+    try {
+      state.ws = new WebSocket(wsUrl);
+    } catch (e) {
+      setStatus('Error de conexión', 'warn');
+      scheduleReconnect();
+      return;
+    }
+
+    state.ws.onopen = () => {
+      state.connected = true;
+      state.reconnectDelay = 1000;
+      setStatus('En línea');
+      state.ws.send(JSON.stringify({ type: 'join', username: state.username }));
+    };
+
+    state.ws.onmessage = ev => {
+      let data;
+      try { data = JSON.parse(ev.data); } catch { return; }
+      handleIncoming(data);
+    };
+
+    state.ws.onclose = () => {
+      state.connected = false;
+      if (!state.manualClose) { setStatus('Reconectando…', 'warn'); scheduleReconnect(); }
+    };
+
+    state.ws.onerror = () => {
+      state.connected = false;
+      setStatus('Error de conexión', 'warn');
+    };
+  }
+
+  function scheduleReconnect() {
+    if (state.manualClose) return;
+    clearTimeout(state.reconnectTimer);
+    state.reconnectTimer = setTimeout(connect, state.reconnectDelay);
+    state.reconnectDelay = Math.min(state.reconnectDelay * 1.6, 15000);
+  }
+
+  function disconnect() {
+    state.manualClose = true;
+    clearTimeout(state.reconnectTimer);
+    if (state.ws) { try { state.ws.close(); } catch {} }
+    state.ws = null;
+    state.connected = false;
+  }
+
+  function handleIncoming(data) {
+    switch (data.type) {
+      case 'history':
+        (data.messages || []).forEach(m => renderMessage(m, true));
+        scrollToBottom(true);
+        break;
+      case 'message':
+        renderMessage(data, false);
+        scrollToBottom(false);
+        break;
+      case 'system':
+        renderSystem(data.text);
+        scrollToBottom(false);
+        break;
+      case 'users':
+        state.userCount = (data.users || []).length;
+        renderStatus();
+        break;
+      case 'typing':
+        showTyping(data.username);
+        break;
+    }
+  }
+
+  function renderStatus() {
+    if (!state.connected) return;
+    const n = state.userCount;
+    statusEl.textContent = 'En línea · ' + n + (n === 1 ? ' conectado' : ' conectados');
+    statusEl.className = 'room-status online';
+  }
+
+  function setStatus(text, kind) {
+    statusEl.textContent = text;
+    statusEl.className = 'room-status' + (kind ? ' ' + kind : '');
+  }
+
+  function renderMessage(msg, isHistory) {
+    const isOwn = msg.username === state.username;
+    const wrap = document.createElement('div');
+    wrap.className = 'msg' + (isOwn ? ' own' : '');
+
+    if (!isOwn && state.lastAuthor !== msg.username) {
+      const author = document.createElement('div');
+      author.className = 'msg-author';
+      author.textContent = msg.username;
+      wrap.appendChild(author);
+    }
+    state.lastAuthor = msg.username;
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+
+    const text = document.createElement('span');
+    text.textContent = msg.text;
+
+    const time = document.createElement('span');
+    time.className = 'time';
+    time.textContent = formatTime(msg.timestamp);
+
+    bubble.appendChild(text);
+    bubble.appendChild(time);
+    wrap.appendChild(bubble);
+
+    if (!isHistory) wrap.style.animation = 'pop .16s ease';
+    messagesEl.appendChild(wrap);
+  }
+
+  function renderSystem(text) {
+    state.lastAuthor = null;
+    const el = document.createElement('div');
+    el.className = 'system';
+    el.textContent = text;
+    messagesEl.appendChild(el);
+  }
+
+  function formatTime(ts) {
+    const d = new Date(ts || Date.now());
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function scrollToBottom(force) {
+    const near = messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 140;
+    if (force || near) {
+      requestAnimationFrame(() => { messagesEl.scrollTop = messagesEl.scrollHeight; });
+    }
+  }
+
+  function sendMessage() {
+    const text = inputEl.value.trim();
+    if (!text) return;
+    if (!state.ws || state.ws.readyState !== WebSocket.OPEN) return;
+    state.ws.send(JSON.stringify({ type: 'message', text }));
+    inputEl.value = '';
+    autoGrow();
+    inputEl.focus();
+    scrollToBottom(true);
+  }
+
+  function sendTyping() {
+    if (!state.connected) return;
+    const now = Date.now();
+    if (now - state.lastTypingSent < 1500) return;
+    state.lastTypingSent = now;
+    try { state.ws.send(JSON.stringify({ type: 'typing' })); } catch {}
+  }
+
+  let typingHideTimer = null;
+  function showTyping(username) {
+    if (!username || username === state.username) return;
+    typingEl.textContent = username + ' está escribiendo…';
+    typingEl.classList.add('visible');
+    clearTimeout(typingHideTimer);
+    typingHideTimer = setTimeout(() => typingEl.classList.remove('visible'), 2500);
+  }
+
+  function autoGrow() {
+    inputEl.style.height = 'auto';
+    inputEl.style.height = Math.min(inputEl.scrollHeight, 120) + 'px';
+  }
+
+  function leave() {
+    disconnect();
+    chatScreen.classList.remove('active');
+    loginScreen.classList.add('active');
+    messagesEl.innerHTML = '';
+    typingEl.classList.remove('visible');
+    errorEl.textContent = '';
+  }
+
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
+    inputEl.style.fontSize = '16px';
+  }
+})();
+</script>
+</body>
+</html>

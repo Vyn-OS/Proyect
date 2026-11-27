@@ -140,10 +140,6 @@
     <label for="room">Sala</label>
     <input id="room" type="text" maxlength="30" placeholder="general" value="general" autocomplete="off">
 
-    <label for="worker-url">URL de tu Worker en Cloudflare</label>
-    <input id="worker-url" type="url" placeholder="https://mi-chat.usuario.workers.dev" autocomplete="off">
-    <div class="hint">Es la URL que te da Cloudflare al desplegar el Worker.</div>
-
     <label for="password">Contraseña del chat</label>
     <input id="password" type="password" maxlength="128" placeholder="••••••••" autocomplete="current-password">
     <div class="hint">La contraseña que compartes con tus amigos. No está en esta página: la valida el servidor.</div>
@@ -188,13 +184,15 @@
 (() => {
   const $ = id => document.getElementById(id);
 
-  const KEY_URL   = 'cfchat_worker_url';
+  // URL fija del Worker
+  const WORKER_URL = 'https://misty-truth-b6d1.normal8607.workers.dev';
+
   const KEY_NAME  = 'cfchat_username';
   const KEY_ROOM  = 'cfchat_room';
   const KEY_PASS  = 'cfchat_password';
 
   const state = {
-    ws: null, username: '', room: 'general', workerUrl: '', password: '',
+    ws: null, username: '', room: 'general', workerUrl: WORKER_URL, password: '',
     connected: false, manualClose: false,
     reconnectTimer: null, reconnectDelay: 1000,
     lastTypingSent: 0, lastAuthor: null, userCount: 0
@@ -212,16 +210,15 @@
   const sendBtn     = $('send-btn');
 
   // Restaurar datos
-  $('username').value   = localStorage.getItem(KEY_NAME) || '';
-  $('room').value       = localStorage.getItem(KEY_ROOM) || 'general';
-  $('worker-url').value = localStorage.getItem(KEY_URL)  || '';
+  $('username').value = localStorage.getItem(KEY_NAME) || '';
+  $('room').value     = localStorage.getItem(KEY_ROOM) || 'general';
   const savedPass = localStorage.getItem(KEY_PASS);
   if (savedPass) { $('password').value = savedPass; }
   $('remember').checked = !savedPass ? true : savedPass !== '';
 
   // Eventos
   joinBtn.addEventListener('click', join);
-  ['username','room','worker-url','password'].forEach(id => {
+  ['username','room','password'].forEach(id => {
     $(id).addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
   });
   $('leave-btn').addEventListener('click', leave);
@@ -234,14 +231,13 @@
   async function join() {
     const name = $('username').value.trim();
     const room = $('room').value.trim() || 'general';
-    const url  = $('worker-url').value.trim().replace(/\/+$/, '');
+    const url  = WORKER_URL.replace(/\/+$/, '');
     const pass = $('password').value;
 
     errorEl.textContent = '';
-    if (!name)                        return showError('Escribe un nombre de usuario.');
-    if (name.length > 20)             return showError('Máximo 20 caracteres en el nombre.');
-    if (!/^https?:\/\/.+/i.test(url)) return showError('La URL del Worker debe empezar por https://');
-    if (!pass)                        return showError('Escribe la contraseña del chat.');
+    if (!name)            return showError('Escribe un nombre de usuario.');
+    if (name.length > 20) return showError('Máximo 20 caracteres en el nombre.');
+    if (!pass)            return showError('Escribe la contraseña del chat.');
 
     // Validar contraseña contra el servidor antes de entrar
     joinBtn.disabled = true;
@@ -258,7 +254,7 @@
       const data = await res.json().catch(() => ({}));
       if (!data.ok)           { showError('Error del servidor.'); return; }
     } catch (e) {
-      showError('No se pudo contactar con el servidor. Revisa la URL.');
+      showError('No se pudo contactar con el servidor.');
       return;
     } finally {
       joinBtn.disabled = false;
@@ -274,7 +270,6 @@
 
     localStorage.setItem(KEY_NAME, name);
     localStorage.setItem(KEY_ROOM, room);
-    localStorage.setItem(KEY_URL,  url);
     if ($('remember').checked) localStorage.setItem(KEY_PASS, pass);
     else                       localStorage.removeItem(KEY_PASS);
 
